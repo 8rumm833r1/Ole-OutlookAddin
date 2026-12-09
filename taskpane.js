@@ -60,14 +60,11 @@
 
   /* ---------- SharePoint folders ---------- */
 
-  function shareId(url) {
-    var b64 = btoa(unescape(encodeURIComponent(url)));
-    return "u!" + b64.replace(/=+$/, "").replace(/\//g, "_").replace(/\+/g, "-");
-  }
-
   async function getRoot() {
     if (!root) {
-      var item = await graph(FILE_SCOPES, "/shares/" + shareId(cfg.kundendatenUrl) + "/driveItem?$select=id,name,parentReference");
+      var site = await graph(FILE_SCOPES, "/sites/" + cfg.sharepointHost + ":" + cfg.sitePath + "?$select=id");
+      var path = cfg.kundendatenPath.split("/").map(encodeURIComponent).join("/");
+      var item = await graph(FILE_SCOPES, "/sites/" + site.id + "/drive/root:/" + path + "?$select=id,name,parentReference");
       root = { driveId: item.parentReference.driveId, id: item.id, name: item.name };
     }
     return root;
@@ -285,8 +282,8 @@
   }
 
   async function loadClients() {
-    if (!cfg.kundendatenUrl || cfg.kundendatenUrl.indexOf("PASTE_") === 0) {
-      status("Filing is not configured. Put the address of the Kundendaten folder into config.js.", true);
+    if (!cfg.sharepointHost || !cfg.sitePath || !cfg.kundendatenPath) {
+      status("Filing is not configured. Put the place of the Kundendaten folder into config.js.", true);
       return;
     }
     status("Loading clients…");

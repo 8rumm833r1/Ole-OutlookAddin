@@ -18,13 +18,13 @@ Opens the Ole side panel (Mac and web, not iPhone).
 
 ## Files
 - `manifest.xml`: upload this file in the Microsoft 365 admin center (Integrated apps).
-- `config.js`: recipient, Entra client ID, tenant ID, address of the Kundendaten folder, folder names.
+- `config.js`: recipient, Entra client ID, tenant ID, site and path of the Kundendaten folder, folder names. Never put a sharing link here: the repo is public.
 - `commands.js`: the function behind the "To Ole" button.
 - `taskpane.html`, `taskpane.js`: the side panel.
 
 ## Setup for "File to project"
 1. Entra admin center > App registrations > the Ole app > API permissions: add Microsoft Graph, delegated, `Files.ReadWrite.All`. Grant admin consent.
-2. `config.js`: put the address of the Kundendaten folder into `kundendatenUrl`.
+2. `config.js`: site and path of the Kundendaten folder.
 3. Microsoft 365 admin center > Integrated apps: update the add-in with the new `manifest.xml`.
 
 Hosted with GitHub Pages from the `main` branch.
