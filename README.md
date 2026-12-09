@@ -6,7 +6,7 @@ Outlook add-in for Notation. Two buttons on an open mail.
 One click forwards the open mail, with its attachments, to `ole@notation.design`. Forward only, never a reply. For Outlook on Mac, on the web and on iPhone.
 
 ## File to project
-Opens the Ole side panel (Mac and web, not iPhone).
+Opens the Ole side panel on the right (Mac and web, not iPhone). Click the pin icon at the top of the panel: it then stays open and follows the selected mail.
 - Select client and project, adjust the folder label.
 - The add-in saves the attachments to
   `Kundendaten / <Client> / <Project> / 1_Input / YYMMDD_Input <Full name of sender>_<Label>`.

@@ -412,9 +412,37 @@
 
   /* ---------- start ---------- */
 
+  // The panel can be pinned. Then it stays open and follows the selected mail.
+  function onItemChanged() {
+    if (!Office.context.mailbox.item) {
+      status("Select an email.");
+      $("fileBtn").disabled = true;
+      return;
+    }
+    readMail();
+    renderMail();
+    if (newClient) { toggleClient(); }
+    if (newProject) { toggleProject(); }
+    $("note").value = "";
+    status("");
+    refresh();
+    if (root) {
+      var last = remembered();
+      if (last.client) {
+        for (var i = 0; i < $("client").options.length; i++) {
+          if ($("client").options[i].textContent === last.client) { $("client").selectedIndex = i; break; }
+        }
+      }
+      loadProjects(last.project).catch(function (e) { status("Projects not loaded: " + e.message, true); });
+    }
+  }
+
   Office.onReady(function () {
     readMail();
     renderMail();
+    try {
+      Office.context.mailbox.addHandlerAsync(Office.EventType.ItemChanged, onItemChanged);
+    } catch (e) { /* pinning is not supported here */ }
     $("projectHint").textContent = "Creates " + PROJECT_FOLDERS.join(", ") + ".";
     $("clientToggle").addEventListener("click", toggleClient);
     $("projectToggle").addEventListener("click", toggleProject);
