@@ -5,7 +5,7 @@
   xmlns:mailappor="http://schemas.microsoft.com/office/mailappversionoverrides/1.0"
   xsi:type="MailApp">
   <Id>a186d034-991b-4219-85b5-494181480a16</Id>
-  <Version>1.0.0.0</Version>
+  <Version>1.1.0.0</Version>
   <ProviderName>Notation Creative Consulting AG</ProviderName>
   <DefaultLocale>en-US</DefaultLocale>
   <DisplayName DefaultValue="To Ole" />
@@ -66,6 +66,21 @@
                       <FunctionName>sendToOle</FunctionName>
                     </Action>
                   </Control>
+                  <Control xsi:type="Button" id="olePanelButton">
+                    <Label resid="Panel.Label" />
+                    <Supertip>
+                      <Title resid="Panel.Label" />
+                      <Description resid="Panel.Tip" />
+                    </Supertip>
+                    <Icon>
+                      <bt:Image size="16" resid="Icon.16x16" />
+                      <bt:Image size="32" resid="Icon.32x32" />
+                      <bt:Image size="80" resid="Icon.80x80" />
+                    </Icon>
+                    <Action xsi:type="ShowTaskpane">
+                      <SourceLocation resid="Taskpane.Url" />
+                    </Action>
+                  </Control>
                 </Group>
               </OfficeTab>
             </ExtensionPoint>
@@ -87,13 +102,16 @@
         </bt:Images>
         <bt:Urls>
           <bt:Url id="Commands.Url" DefaultValue="https://8rumm833r1.github.io/Ole-OutlookAddin/commands.html" />
+          <bt:Url id="Taskpane.Url" DefaultValue="https://8rumm833r1.github.io/Ole-OutlookAddin/taskpane.html" />
         </bt:Urls>
         <bt:ShortStrings>
           <bt:String id="Group.Label" DefaultValue="Ole" />
           <bt:String id="Button.Label" DefaultValue="To Ole" />
+          <bt:String id="Panel.Label" DefaultValue="File to project" />
         </bt:ShortStrings>
         <bt:LongStrings>
           <bt:String id="Button.Tip" DefaultValue="Forward this mail with its attachments to Ole." />
+          <bt:String id="Panel.Tip" DefaultValue="Open the Ole panel. File the attachments to a client project, or send the mail to Ole." />
         </bt:LongStrings>
       </Resources>
     <VersionOverrides xmlns="http://schemas.microsoft.com/office/mailappversionoverrides/1.1" xsi:type="VersionOverridesV1_1">
@@ -123,6 +141,21 @@
                     </Icon>
                     <Action xsi:type="ExecuteFunction">
                       <FunctionName>sendToOle</FunctionName>
+                    </Action>
+                  </Control>
+                  <Control xsi:type="Button" id="olePanelButton">
+                    <Label resid="Panel.Label" />
+                    <Supertip>
+                      <Title resid="Panel.Label" />
+                      <Description resid="Panel.Tip" />
+                    </Supertip>
+                    <Icon>
+                      <bt:Image size="16" resid="Icon.16x16" />
+                      <bt:Image size="32" resid="Icon.32x32" />
+                      <bt:Image size="80" resid="Icon.80x80" />
+                    </Icon>
+                    <Action xsi:type="ShowTaskpane">
+                      <SourceLocation resid="Taskpane.Url" />
                     </Action>
                   </Control>
                 </Group>
@@ -171,13 +204,16 @@
         </bt:Images>
         <bt:Urls>
           <bt:Url id="Commands.Url" DefaultValue="https://8rumm833r1.github.io/Ole-OutlookAddin/commands.html" />
+          <bt:Url id="Taskpane.Url" DefaultValue="https://8rumm833r1.github.io/Ole-OutlookAddin/taskpane.html" />
         </bt:Urls>
         <bt:ShortStrings>
           <bt:String id="Group.Label" DefaultValue="Ole" />
           <bt:String id="Button.Label" DefaultValue="To Ole" />
+          <bt:String id="Panel.Label" DefaultValue="File to project" />
         </bt:ShortStrings>
         <bt:LongStrings>
           <bt:String id="Button.Tip" DefaultValue="Forward this mail with its attachments to Ole." />
+          <bt:String id="Panel.Tip" DefaultValue="Open the Ole panel. File the attachments to a client project, or send the mail to Ole." />
         </bt:LongStrings>
       </Resources>
     </VersionOverrides>

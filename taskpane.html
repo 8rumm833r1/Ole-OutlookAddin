@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Ole</title>
+  <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+  <script src="lib/msal-browser.min.js"></script>
+  <script src="config.js"></script>
+  <script src="taskpane.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; color: #1a1a1a; background: #fff; font-size: 13px; }
+    h1 { margin: 0; font-size: 15px; font-weight: 600; }
+    h2 { margin: 0; font-size: 14px; font-weight: 600; }
+    .head { padding: 14px 16px; border-bottom: 1px solid #e6e6e6; }
+    .mail { padding: 14px 16px; background: #f5f5f4; border-bottom: 1px solid #e6e6e6; display: flex; flex-direction: column; gap: 6px; }
+    .cap { font-size: 11px; font-weight: 600; letter-spacing: .06em; color: #5c5c5c; }
+    .from { font-weight: 600; }
+    .subject { color: #3d3d3d; overflow-wrap: anywhere; }
+    .atts { display: flex; flex-direction: column; gap: 4px; margin-top: 2px; }
+    .check { font-size: 12px; display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
+    .sec { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .row { display: flex; justify-content: space-between; align-items: center; }
+    label.l { font-size: 12px; color: #5c5c5c; }
+    select, input[type=text] { height: 44px; width: 100%; padding: 0 10px; font: inherit; border: 1px solid #b3b3b3; border-radius: 4px; background: #fff; color: #1a1a1a; }
+    .link { border: none; background: none; padding: 4px 0; color: #1f4fd8; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .hint { font-size: 11px; color: #5c5c5c; }
+    .preview { padding: 10px 12px; background: #eef2fd; border-radius: 4px; display: flex; flex-direction: column; gap: 4px; }
+    .preview .path { font-size: 11px; color: #5c5c5c; overflow-wrap: anywhere; }
+    .preview .name { font-size: 12px; font-weight: 500; font-family: ui-monospace, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+    button.primary { height: 44px; border: none; border-radius: 4px; background: #1f4fd8; color: #fff; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+    button.secondary { height: 44px; border: 1px solid #1a1a1a; border-radius: 4px; background: #fff; color: #1a1a1a; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+    button:disabled { opacity: .5; cursor: default; }
+    hr { margin: 0 16px; border: none; border-top: 1px solid #e6e6e6; }
+    .status { padding: 12px 16px; border-top: 1px solid #e6e6e6; font-size: 12px; color: #3d3d3d; overflow-wrap: anywhere; }
+    .status.err { color: #a11212; }
+    .status a { color: #1f4fd8; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="head"><h1>Ole</h1></div>
+
+  <div class="mail">
+    <div class="cap">THIS EMAIL</div>
+    <div class="from" id="from"></div>
+    <div class="subject" id="subject"></div>
+    <div class="atts" id="atts"></div>
+  </div>
+
+  <div class="sec">
+    <h2>File to project</h2>
+    <div class="field">
+      <div class="row">
+        <label class="l" for="client">Client</label>
+        <button type="button" class="link" id="clientToggle">+ New client</button>
+      </div>
+      <select id="client"></select>
+      <input type="text" id="clientNew" placeholder="Client name" aria-label="New client name" hidden />
+    </div>
+    <div class="field">
+      <div class="row">
+        <label class="l" for="project">Project</label>
+        <button type="button" class="link" id="projectToggle">+ New project</button>
+      </div>
+      <select id="project"></select>
+      <input type="text" id="projectNew" aria-label="New project name" hidden />
+      <div class="hint" id="projectHint" hidden></div>
+    </div>
+    <div class="field">
+      <label class="l" for="label">Folder label</label>
+      <input type="text" id="label" />
+    </div>
+    <div class="preview">
+      <div class="path" id="previewPath"></div>
+      <div class="name" id="previewName"></div>
+    </div>
+    <label class="check"><input type="checkbox" id="saveMd" checked /> Save the email text as .md file</label>
+    <button type="button" class="primary" id="fileBtn" disabled>File</button>
+  </div>
+
+  <hr />
+
+  <div class="sec">
+    <h2>Send to Ole</h2>
+    <div class="field">
+      <label class="l" for="note">Note (optional)</label>
+      <input type="text" id="note" placeholder="expenses paid with cc" />
+    </div>
+    <button type="button" class="secondary" id="oleBtn">Send to Ole</button>
+    <div class="hint">Uses AI. Not for NDA files.</div>
+  </div>
+
+  <div class="status" id="status" role="status" aria-live="polite"></div>
+</body>
+</html>

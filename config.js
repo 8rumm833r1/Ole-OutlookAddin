@@ -1,6 +1,13 @@
-// Settings for the "To Ole" add-in. No secrets here: both IDs are public identifiers.
+// Settings for the Ole add-in. No secrets here: the IDs are public identifiers.
 window.OLE_CONFIG = {
   recipient: "ole@notation.design",
   clientId: "2faa676b-434e-48fa-b531-f734caedbd68",
-  tenantId: "74053278-1951-40ab-b76e-f3f12f18df9e"
+  tenantId: "74053278-1951-40ab-b76e-f3f12f18df9e",
+
+  // "File to project": the address of the Kundendaten folder in SharePoint.
+  // Open the folder in the browser and copy the address from the address bar.
+  kundendatenUrl: "PASTE_KUNDENDATEN_FOLDER_URL",
+  // Folders of a new project, and the folder that gets the mail attachments.
+  projectFolders: ["1_Input", "2_WIP", "3_Output", "4_Admin"],
+  inputFolder: "1_Input"
 };

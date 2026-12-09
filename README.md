@@ -1,9 +1,30 @@
 # Ole-OutlookAddin
 
-Outlook add-in "To Ole". One click on the button forwards the open mail, with its attachments, to `ole@notation.design`. Forward only, never a reply. For Outlook on Mac, on the web and on iPhone.
+Outlook add-in for Notation. Two buttons on an open mail.
 
+## To Ole
+One click forwards the open mail, with its attachments, to `ole@notation.design`. Forward only, never a reply. For Outlook on Mac, on the web and on iPhone.
+
+## File to project
+Opens the Ole side panel (Mac and web, not iPhone).
+- Select client and project, adjust the folder label.
+- The add-in saves the attachments to
+  `Kundendaten / <Client> / <Project> / 1_Input / YYMMDD_Input <Full name of sender>_<Label>`.
+- Option: save the email text as an .md file in the same folder.
+- "+ New client" and "+ New project" create the folders. A new project gets `1_Input`, `2_WIP`, `3_Output`, `4_Admin`.
+- If a project has no `1_Input` folder, the add-in creates it.
+- No AI. The files go from Outlook directly to SharePoint.
+- The panel also has "Send to Ole" with an optional note.
+
+## Files
 - `manifest.xml`: upload this file in the Microsoft 365 admin center (Integrated apps).
-- `config.js`: recipient, Entra client ID and tenant ID.
-- `commands.js`: the function behind the button.
+- `config.js`: recipient, Entra client ID, tenant ID, address of the Kundendaten folder, folder names.
+- `commands.js`: the function behind the "To Ole" button.
+- `taskpane.html`, `taskpane.js`: the side panel.
+
+## Setup for "File to project"
+1. Entra admin center > App registrations > the Ole app > API permissions: add Microsoft Graph, delegated, `Files.ReadWrite.All`. Grant admin consent.
+2. `config.js`: put the address of the Kundendaten folder into `kundendatenUrl`.
+3. Microsoft 365 admin center > Integrated apps: update the add-in with the new `manifest.xml`.
 
 Hosted with GitHub Pages from the `main` branch.
