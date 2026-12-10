@@ -13,6 +13,7 @@ Opens the Ole side panel on the right (Mac and web, not iPhone). Click the pin i
 - Option: save the email text as an .md file in the same folder.
 - "+ New client" and "+ New project" create the folders. A new project gets `1_Input`, `2_WIP`, `3_Output`, `4_Admin`.
 - If a project has no `1_Input` folder, the add-in creates it.
+- It learns, without AI: after each filing it keeps sender -> client and project, and company domain -> client and project, in `Kundendaten/_ole-memory.json`. Next time it preselects: 1. a project whose name is in the email, 2. the last project of this sender, 3. the last project for the sender's company. A line under the project shows why.
 - No AI. The files go from Outlook directly to SharePoint.
 - The panel also has "Send to Ole" with an optional note.
 
@@ -26,5 +27,8 @@ Opens the Ole side panel on the right (Mac and web, not iPhone). Click the pin i
 1. Entra admin center > App registrations > the Ole app > API permissions: add Microsoft Graph, delegated, `Files.ReadWrite.All`. Grant admin consent.
 2. `config.js`: site and path of the Kundendaten folder.
 3. Microsoft 365 admin center > Integrated apps: update the add-in with the new `manifest.xml`.
+
+## Test
+`npm i jsdom@24` in `test/`, then `node test/panel.test.js`. It runs the panel with a simulated Outlook and SharePoint.
 
 Hosted with GitHub Pages from the `main` branch.

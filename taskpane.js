@@ -2,6 +2,7 @@
    1. "File to project": saves the attachments of the open mail to
       Kundendaten / <Client> / <Project> / 1_Input / YYMMDD_Input <Sender>_<Label>.
       No AI. The files go from Outlook directly to SharePoint.
+      It learns from each filing which client and project a sender belongs to.
    2. "Send to Ole": forwards the open mail to the Ole address, with an optional note. */
 (function () {
   "use strict";
@@ -264,21 +265,123 @@
     $("label").value = defaultLabel(mail.subject);
   }
 
-  function remembered() {
-    try { return JSON.parse(localStorage.getItem("ole.last." + mail.fromAddress.toLowerCase())) || {}; } catch (e) { return {}; }
+  /* ---------- learning (no AI) ----------
+     The panel learns from each filing and keeps it in Kundendaten/_ole-memory.json:
+     sender -> client and project, company domain -> client and project.
+     Preselection: 1. a project name that is in the email, 2. last project of this
+     sender, 3. last project for the sender's company domain. */
+
+  var MEMORY_FILE = "_ole-memory.json";
+  var PUBLIC_DOMAINS = ["gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.com", "icloud.com", "me.com",
+    "yahoo.com", "gmx.ch", "gmx.net", "gmx.de", "web.de", "bluewin.ch", "proton.me", "protonmail.com"];
+  var OWN_DOMAINS = cfg.ownDomains || ["notation.design"];
+  var memory = null;
+
+  function companyDomain(address) {
+    var d = String(address || "").toLowerCase().split("@")[1] || "";
+    return d && PUBLIC_DOMAINS.indexOf(d) < 0 && OWN_DOMAINS.indexOf(d) < 0 ? d : "";
   }
 
-  function remember(client, project) {
-    try { localStorage.setItem("ole.last." + mail.fromAddress.toLowerCase(), JSON.stringify({ client: client, project: project })); } catch (e) { /* optional */ }
+  async function loadMemory() {
+    if (memory) { return memory; }
+    var data = null;
+    try {
+      var meta = await graph(FILE_SCOPES, itemUrl(root.id) + ":/" + MEMORY_FILE);
+      var response = await fetch(meta["@microsoft.graph.downloadUrl"]);
+      if (response.ok) { data = await response.json(); }
+    } catch (e) {
+      if (e.status !== 404) { console.warn("Ole memory not read", e); }
+    }
+    memory = data && typeof data === "object" ? data : {};
+    memory.people = memory.people || {};
+    memory.domains = memory.domains || {};
+    return memory;
+  }
+
+  async function learn(clientName, projectName) {
+    try {
+      await loadMemory();
+      var now = new Date().toISOString();
+      var address = mail.fromAddress.toLowerCase();
+      if (address) { memory.people[address] = { name: mail.fromName, client: clientName, project: projectName, at: now }; }
+      var d = companyDomain(address);
+      if (d) { memory.domains[d] = { client: clientName, project: projectName, at: now }; }
+      await graph(FILE_SCOPES, itemUrl(root.id) + ":/" + MEMORY_FILE + ":/content?@microsoft.graph.conflictBehavior=replace", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(memory, null, 1)
+      });
+    } catch (e) {
+      console.warn("Ole memory not saved", e); // filing worked; only the learning failed
+    }
+  }
+
+  function nameWords(projectName) {
+    return projectName.replace(/^\d{6}_?/, "").toLowerCase()
+      .split(/[^a-z0-9äöüéèàç]+/).filter(function (w) { return w.length >= 3; });
+  }
+
+  // The project whose name words are all in the subject or the start of the email text.
+  function projectFromText(projectNames) {
+    var text = (mail.subject + " " + (mail.bodyStart || "")).toLowerCase();
+    var best = null;
+    var bestCount = 0;
+    projectNames.forEach(function (n) {
+      var w = nameWords(n);
+      if (w.length && w.length > bestCount && w.every(function (x) { return text.indexOf(x) >= 0; })) {
+        best = n;
+        bestCount = w.length;
+      }
+    });
+    return best;
+  }
+
+  function selectByName(select, name) {
+    for (var i = 0; i < select.options.length; i++) {
+      if (select.options[i].textContent === name) { select.selectedIndex = i; return true; }
+    }
+    return false;
+  }
+
+  function showGuess(text) {
+    $("guessHint").textContent = text ? "Preselected: " + text : "";
+    $("guessHint").hidden = !text;
+  }
+
+  async function preselect() {
+    await loadMemory();
+    if (mail.bodyStart === undefined) { mail.bodyStart = (await bodyText()).substring(0, 2000); }
+    var address = mail.fromAddress.toLowerCase();
+    var d = companyDomain(address);
+    var person = memory.people[address];
+    var company = d ? memory.domains[d] : null;
+    var hit = person || company;
+    var why = person ? "last project of " + mail.fromName : company ? "last project for @" + d : "";
+    if (!hit || !selectByName($("client"), hit.client)) {
+      showGuess("");
+      await loadProjects();
+      return;
+    }
+    var projects = await loadProjects(hit.project);
+    var fromText = projectFromText(projects.map(function (p) { return p.name; }));
+    if (fromText && fromText !== hit.project) {
+      selectByName($("project"), fromText);
+      why = "project name is in the email";
+    } else if (selectedName($("project")) !== hit.project) {
+      why = hit.client + " (last project not found)";
+    }
+    showGuess(why);
+    refresh();
   }
 
   async function loadProjects(preferred) {
     var clientId = $("client").value;
-    if (!clientId) { fill($("project"), []); refresh(); return; }
+    if (!clientId) { fill($("project"), []); refresh(); return []; }
     var folders = await listFolders(clientId);
     folders.sort(function (a, b) { return b.name.localeCompare(a.name); }); // newest date first
     fill($("project"), folders, preferred);
     refresh();
+    return folders;
   }
 
   async function loadClients() {
@@ -288,11 +391,10 @@
     }
     status("Loading clients…");
     await getRoot();
-    var last = remembered();
     var folders = await listFolders(root.id);
     folders.sort(function (a, b) { return a.name.localeCompare(b.name); });
-    fill($("client"), folders, last.client);
-    await loadProjects(last.project);
+    fill($("client"), folders);
+    await preselect();
     status("");
   }
 
@@ -362,7 +464,7 @@
         var mdName = mail.date + "_Email " + clean(mail.fromName) + (label ? "_" + label : "") + ".md";
         await upload(target.id, mdName, await markdown(saved));
       }
-      remember(clientName, projectName);
+      await learn(clientName, projectName);
       if (failed.length) {
         status("Filed " + saved.length + ". NOT filed: " + failed.join("; "), true, target.webUrl);
       } else {
@@ -426,14 +528,9 @@
     $("note").value = "";
     status("");
     refresh();
+    showGuess("");
     if (root) {
-      var last = remembered();
-      if (last.client) {
-        for (var i = 0; i < $("client").options.length; i++) {
-          if ($("client").options[i].textContent === last.client) { $("client").selectedIndex = i; break; }
-        }
-      }
-      loadProjects(last.project).catch(function (e) { status("Projects not loaded: " + e.message, true); });
+      preselect().catch(function (e) { status("Projects not loaded: " + e.message, true); });
     }
   }
 
@@ -447,9 +544,11 @@
     $("clientToggle").addEventListener("click", toggleClient);
     $("projectToggle").addEventListener("click", toggleProject);
     $("client").addEventListener("change", function () {
+      showGuess("");
       loadProjects().catch(function (e) { status("Projects not loaded: " + e.message, true); });
     });
-    ["project", "saveMd"].forEach(function (id) { $(id).addEventListener("change", refresh); });
+    $("project").addEventListener("change", function () { showGuess(""); refresh(); });
+    $("saveMd").addEventListener("change", refresh);
     ["label", "clientNew", "projectNew"].forEach(function (id) { $(id).addEventListener("input", refresh); });
     $("fileBtn").addEventListener("click", fileToProject);
     $("oleBtn").addEventListener("click", sendToOle);
