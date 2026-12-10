@@ -37,6 +37,10 @@
     .status { padding: 12px 16px; border-top: 1px solid #e6e6e6; font-size: 12px; color: #3d3d3d; overflow-wrap: anywhere; }
     .status.err { color: #a11212; }
     .status a { color: #1f4fd8; }
+    .filed { margin-top: 6px; padding: 8px 10px; border-radius: 4px; background: #e6f4ea; color: #14532d; font-size: 12px; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+    .filed-title { font-weight: 600; }
+    .filed a { color: #14532d; }
+    button.primary.saved { background: #15803d; opacity: 1; }
     [hidden] { display: none !important; }
   </style>
 </head>
@@ -48,6 +52,7 @@
     <div class="from" id="from"></div>
     <div class="subject" id="subject"></div>
     <div class="atts" id="atts"></div>
+    <div class="filed" id="filed" role="status" hidden></div>
   </div>
 
   <div class="sec">

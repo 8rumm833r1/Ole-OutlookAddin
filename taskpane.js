@@ -19,6 +19,7 @@
   var mail = null; // data of the open mail
   var newClient = false;
   var newProject = false;
+  var state = "idle"; // idle | saving | saved
 
   function $(id) { return document.getElementById(id); }
 
@@ -139,6 +140,7 @@
     var item = Office.context.mailbox.item;
     var from = item.from || {};
     mail = {
+      messageId: item.internetMessageId || item.itemId || "",
       subject: item.subject || "",
       fromName: from.displayName || from.emailAddress || "Unknown",
       fromAddress: from.emailAddress || "",
@@ -240,8 +242,56 @@
     $("previewName").textContent = folderName();
     var count = checkedAttachments().length;
     var md = $("saveMd").checked;
-    $("fileBtn").textContent = count ? "File " + count + (count === 1 ? " attachment" : " attachments") : "File email text";
-    $("fileBtn").disabled = !root || !client || !project || (!count && !md);
+    var btn = $("fileBtn");
+    btn.classList.toggle("saved", state === "saved");
+    if (state === "saving") {
+      btn.textContent = "Saving…";
+      btn.disabled = true;
+      return;
+    }
+    if (state === "saved") {
+      btn.textContent = "Saved ✓";
+      btn.disabled = true;
+      return;
+    }
+    var what = count ? count + (count === 1 ? " attachment" : " attachments") : "email text";
+    btn.textContent = (filedRecord() ? "File again: " : "File ") + what;
+    btn.disabled = !root || !client || !project || (!count && !md);
+  }
+
+  /* ---------- filed state ---------- */
+
+  function filedRecord() {
+    return memory && memory.filed && mail && mail.messageId ? memory.filed[mail.messageId] : null;
+  }
+
+  function formatDate(iso) {
+    var d = new Date(iso);
+    function two(n) { return (n < 10 ? "0" : "") + n; }
+    return two(d.getDate()) + "." + two(d.getMonth() + 1) + "." + d.getFullYear() + ", " + two(d.getHours()) + ":" + two(d.getMinutes());
+  }
+
+  function showFiled() {
+    var rec = filedRecord();
+    var box = $("filed");
+    box.textContent = "";
+    box.hidden = !rec;
+    if (!rec) { return; }
+    var title = document.createElement("div");
+    title.className = "filed-title";
+    title.textContent = "✓ Filed " + formatDate(rec.at) + (rec.count > 1 ? " (" + rec.count + " times)" : "");
+    var where = document.createElement("div");
+    where.textContent = rec.client + " / " + rec.project + " / " + INPUT_FOLDER + " / " + rec.folder;
+    box.appendChild(title);
+    box.appendChild(where);
+    if (rec.webUrl && /^https:\/\//.test(rec.webUrl)) {
+      var a = document.createElement("a");
+      a.href = rec.webUrl;
+      a.target = "_blank";
+      a.rel = "noopener";
+      a.textContent = "Open folder";
+      box.appendChild(a);
+    }
   }
 
   function renderMail() {
@@ -295,13 +345,26 @@
     memory = data && typeof data === "object" ? data : {};
     memory.people = memory.people || {};
     memory.domains = memory.domains || {};
+    memory.filed = memory.filed || {};
     return memory;
   }
 
-  async function learn(clientName, projectName) {
+  async function learn(clientName, projectName, target) {
     try {
       await loadMemory();
       var now = new Date().toISOString();
+      if (mail.messageId) {
+        var before = memory.filed[mail.messageId];
+        memory.filed[mail.messageId] = {
+          at: now, client: clientName, project: projectName, folder: target.name,
+          webUrl: target.webUrl || "", count: before ? (before.count || 1) + 1 : 1
+        };
+        var keys = Object.keys(memory.filed);
+        if (keys.length > 3000) { // keep the file small: drop the oldest entries
+          keys.sort(function (a, b) { return memory.filed[a].at.localeCompare(memory.filed[b].at); });
+          keys.slice(0, keys.length - 3000).forEach(function (k) { delete memory.filed[k]; });
+        }
+      }
       var address = mail.fromAddress.toLowerCase();
       if (address) { memory.people[address] = { name: mail.fromName, client: clientName, project: projectName, at: now }; }
       var d = companyDomain(address);
@@ -350,6 +413,14 @@
 
   async function preselect() {
     await loadMemory();
+    showFiled();
+    var rec = filedRecord();
+    if (rec && selectByName($("client"), rec.client)) {
+      await loadProjects(rec.project);
+      showGuess("");
+      refresh();
+      return;
+    }
     if (mail.bodyStart === undefined) { mail.bodyStart = (await bodyText()).substring(0, 2000); }
     var address = mail.fromAddress.toLowerCase();
     var d = companyDomain(address);
@@ -421,7 +492,8 @@
   /* ---------- actions ---------- */
 
   async function fileToProject() {
-    $("fileBtn").disabled = true;
+    state = "saving";
+    refresh();
     try {
       if (!Office.context.requirements.isSetSupported("Mailbox", "1.8")) {
         throw new Error("This Outlook version cannot read attachments.");
@@ -464,7 +536,9 @@
         var mdName = mail.date + "_Email " + clean(mail.fromName) + (label ? "_" + label : "") + ".md";
         await upload(target.id, mdName, await markdown(saved));
       }
-      await learn(clientName, projectName);
+      await learn(clientName, projectName, target);
+      state = failed.length ? "idle" : "saved";
+      showFiled();
       if (failed.length) {
         status("Filed " + saved.length + ". NOT filed: " + failed.join("; "), true, target.webUrl);
       } else {
@@ -479,9 +553,13 @@
         await loadProjects(projectName);
       }
     } catch (e) {
+      state = "idle";
       status("Not filed: " + (e && e.message ? e.message : e), true);
     }
     refresh();
+    if (state === "saved") {
+      setTimeout(function () { if (state === "saved") { state = "idle"; refresh(); } }, 4000);
+    }
   }
 
   function graphMessageId() {
@@ -521,8 +599,10 @@
       $("fileBtn").disabled = true;
       return;
     }
+    state = "idle";
     readMail();
     renderMail();
+    showFiled();
     if (newClient) { toggleClient(); }
     if (newProject) { toggleProject(); }
     $("note").value = "";

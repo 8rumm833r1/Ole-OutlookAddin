@@ -14,6 +14,7 @@ Opens the Ole side panel on the right (Mac and web, not iPhone). Click the pin i
 - "+ New client" and "+ New project" create the folders. A new project gets `1_Input`, `2_WIP`, `3_Output`, `4_Admin`.
 - If a project has no `1_Input` folder, the add-in creates it.
 - It learns, without AI: after each filing it keeps sender -> client and project, and company domain -> client and project, in `Kundendaten/_ole-memory.json`. Next time it preselects: 1. a project whose name is in the email, 2. the last project of this sender, 3. the last project for the sender's company. A line under the project shows why.
+- Status: the button shows "Saving…", then "Saved ✓". A mail that was filed before shows a green notice with date, place and a link, and the button says "File again".
 - No AI. The files go from Outlook directly to SharePoint.
 - The panel also has "Send to Ole" with an optional note.
 

@@ -76,6 +76,7 @@ function selectBy(t, id, name) {
 function makeItem(n) {
   return {
     itemId: "msg" + n,
+    internetMessageId: "<mid-" + n + "@mail>",
     subject: n === 1 ? "RE: CMF feedback round 2" : "Fwd: Colours: final / approved?",
     from: n === 1 ? { displayName: "Markus Keller", emailAddress: "markus.keller@sonova.com" } : { displayName: "Anna Muster", emailAddress: "anna@meta.com" },
     to: [{ displayName: "Iwan Hänggi", emailAddress: "iwan@notation.design" }],
@@ -140,7 +141,10 @@ async function setup(existingTree, item) {
   check("project list newest first", $("project").options[0].textContent === "261120_Charging Case");
   check("button on", !$("fileBtn").disabled);
   $("fileBtn").click();
+  check("button shows Saving…", $("fileBtn").textContent === "Saving…" && $("fileBtn").disabled, $("fileBtn").textContent);
   await tick(80);
+  check("button shows Saved ✓", $("fileBtn").textContent === "Saved ✓", $("fileBtn").textContent);
+  check("filed notice shown", !$("filed").hidden && /^✓ Filed \d\d\.\d\d\.\d{4}/.test($("filed").textContent), $("filed").textContent);
   const proj = tree.children[0].children[0];
   const input = proj.children.find((c) => c.name === "1_Input");
   check("1_Input created in old project", !!input);
@@ -151,10 +155,16 @@ async function setup(existingTree, item) {
   check("md uploaded", files.some((f) => f.endsWith(".md")), files.join(", "));
   check("success message", /^Filed 1 file and the email text/.test($("status").textContent), $("status").textContent);
 
-  // 2. Same mail again: no crash, files renamed by SharePoint
-  $("fileBtn").click();
+  // 2. Same mail opened again later
+  t = await setup(tree, makeItem(1));
+  check("reopened mail: filed notice", !t.$("filed").hidden && /Sonova \/ 261120_Charging Case/.test(t.$("filed").textContent), t.$("filed").textContent);
+  check("reopened mail: button says File again", /^File again/.test(t.$("fileBtn").textContent), t.$("fileBtn").textContent);
+  check("reopened mail: filed project preselected", sel(t, "project") === "261120_Charging Case", sel(t, "project"));
+  t.$("fileBtn").click();
   await tick(80);
-  check("second filing works", /^Filed 1 file/.test($("status").textContent), $("status").textContent);
+  check("second filing works", /^Filed 1 file/.test(t.$("status").textContent), t.$("status").textContent);
+  check("count shown", /\(2 times\)/.test(t.$("filed").textContent), t.$("filed").textContent);
+  ({ $, tree } = t);
 
   // 3. New client + new project from the mail
   t = await setup();
@@ -178,6 +188,7 @@ async function setup(existingTree, item) {
   t.changed();
   await tick(60);
   check("panel follows new mail", $("from").textContent === "Anna Muster");
+  check("new mail: no filed notice", $("filed").hidden);
   check("label cleaned of / and ?", $("label").value === "Colours final approved", $("label").value);
   check("one attachment listed", $("atts").children.length === 1);
 
@@ -201,7 +212,8 @@ async function setup(existingTree, item) {
   check("person learned", mem.people && mem.people["markus.keller@sonova.com"].project === "261120_Charging Case");
   check("domain learned", mem.domains && mem.domains["sonova.com"].client === "Sonova");
 
-  t = await setup(lt, makeItem(1));
+  const again = makeItem(1); again.internetMessageId = "<mid-new@mail>";
+  t = await setup(lt, again);
   check("same sender: client preselected", sel(t, "client") === "Sonova", sel(t, "client"));
   check("same sender: project preselected", sel(t, "project") === "261120_Charging Case", sel(t, "project"));
   check("hint names the person", t.$("guessHint").textContent === "Preselected: last project of Markus Keller", t.$("guessHint").textContent);
@@ -209,12 +221,14 @@ async function setup(existingTree, item) {
   const bastian = makeItem(1);
   bastian.from = { displayName: "Bastian Roth", emailAddress: "bastian.roth@sonova.com" };
   bastian.subject = "Samples";
+  bastian.internetMessageId = "<mid-bastian@mail>";
   t = await setup(lt, bastian);
   check("new colleague: client from domain", sel(t, "client") === "Sonova", sel(t, "client"));
   check("hint names the domain", t.$("guessHint").textContent === "Preselected: last project for @sonova.com", t.$("guessHint").textContent);
 
   const study = makeItem(1);
   study.subject = "Comments on the earbud study";
+  study.internetMessageId = "<mid-study@mail>";
   t = await setup(lt, study);
   check("project name in subject wins", sel(t, "project") === "260915_Earbud Study", sel(t, "project"));
   check("hint says why", t.$("guessHint").textContent === "Preselected: project name is in the email", t.$("guessHint").textContent);
