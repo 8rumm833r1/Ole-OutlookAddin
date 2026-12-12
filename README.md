@@ -18,6 +18,12 @@ Opens the Ole side panel on the right (Mac and web, not iPhone). Click the pin i
 - No AI. The files go from Outlook directly to SharePoint.
 - The panel also has "Send to Ole" with an optional note.
 
+## Panel v2 (menu)
+The panel opens with a menu: 1 Forward to Ole, 2 Store files, 3 Send email drafted by Ole. A back arrow at the top right returns to the menu. Star a function to make it the default; without a star, the last used function opens for each new mail. Details: `SPEC-panel-v2.md`.
+
+### Send email drafted by Ole
+Select a mail from Ole that holds an OLE-MAIL block, then click "Create email". The add-in creates the mail in Drafts (To, CC, BCC, subject, send time, attachments from another mail), opens it, and moves Ole's mail to Archive. You check it and click Send. Needs the Graph permission `Mail.ReadWrite` (delegated, admin consent).
+
 ## Files
 - `manifest.xml`: upload this file in the Microsoft 365 admin center (Integrated apps).
 - `config.js`: recipient, Entra client ID, tenant ID, site and path of the Kundendaten folder, folder names. Never put a sharing link here: the repo is public.
