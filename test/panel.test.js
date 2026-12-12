@@ -296,6 +296,7 @@ async function setup(existingTree, item) {
   t.$("sendBtn").click(); await tick(100);
   check("v2: draft subject and recipients", t.log.draft && t.log.draft.subject === "Invoice 2026-042 unpaid" && t.log.draft.ccRecipients[0].emailAddress.address === "anna.beispiel@example.com");
   check("v2: deferred send time", t.log.draft && t.log.draft.singleValueExtendedProperties[0].id === "SystemTime 0x3FEF" && t.log.draft.singleValueExtendedProperties[0].value === new Date(future).toISOString());
+  check("v2: Ole in BCC", t.log.draft && t.log.draft.bccRecipients.some((r) => r.emailAddress.address === "ole@notation.design"));
   check("v2: attachment copied", t.log.atts && t.log.atts.length === 1 && t.log.atts[0].name === "Invoice-2026-042.pdf");
   check("v2: draft opened", t.log.opened === "ews-draft1", t.log.opened);
   check("v2: ole mail archived", t.log.moved === "rest-olemail" && t.log.moveBody.destinationId === "archive", t.log.moved);

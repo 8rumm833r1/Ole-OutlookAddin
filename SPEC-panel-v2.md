@@ -46,7 +46,7 @@ When a new mail is selected, the panel opens:
 3. Iwan selects that mail. The panel opens function 3 (or he picks it).
 4. The panel reads the block and shows: To, CC, BCC, subject, send time, attachments, and a text preview.
 5. Iwan clicks **Create email**. The add-in:
-   1. creates a draft in Iwan's mailbox with Graph (all fields, attachments, send time);
+   1. creates a draft in Iwan's mailbox with Graph (all fields, attachments, send time). Ole (the `recipient` in config.js) is always added to BCC, so Ole sees what went out;
    2. opens the draft with `Office.context.mailbox.displayMessageForm(draftId)`;
    3. moves Ole's mail to the Archive folder.
 6. Iwan checks the mail and clicks Send. The add-in never sends a mail by itself.

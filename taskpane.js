@@ -765,7 +765,7 @@
     function hasBad(list) { return list.some(function (a) { return d.bad.indexOf(a) >= 0; }); }
     fieldRow(box, "To", addrs(d.to), hasBad(d.to));
     fieldRow(box, "CC", addrs(d.cc), hasBad(d.cc));
-    fieldRow(box, "BCC", addrs(d.bcc), hasBad(d.bcc));
+    fieldRow(box, "BCC", addrs(d.bcc.concat(cfg.recipient ? [cfg.recipient + " (auto)"] : [])), hasBad(d.bcc));
     fieldRow(box, "Subject", d.subject);
     fieldRow(box, "Send at", d.send_at ? localTime(d.send_at) : "when you click Send");
     fieldRow(box, "Attach", d.attachments.map(function (a) { return a.name; }).join(", "));
@@ -815,7 +815,8 @@
         body: { contentType: "HTML", content: textToHtml(d.body) },
         toRecipients: recipients(d.to),
         ccRecipients: recipients(d.cc),
-        bccRecipients: recipients(d.bcc)
+        // Ole always gets a blind copy, so Ole sees what went out.
+        bccRecipients: recipients(d.bcc.concat(cfg.recipient && d.to.concat(d.cc, d.bcc).indexOf(cfg.recipient) < 0 ? [cfg.recipient] : []))
       };
       if (d.send_at) {
         message.singleValueExtendedProperties = [{ id: "SystemTime 0x3FEF", value: new Date(d.send_at).toISOString() }];
