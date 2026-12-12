@@ -713,7 +713,8 @@
       var bullet = /^\s*- /.test(line);
       var html = escapeHtml(bullet ? line.replace(/^\s*- /, "") : line).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
       if (bullet) {
-        if (!inList) { out += "<ul>"; inList = true; }
+        // A list is a block: the line break before it would add an empty line.
+        if (!inList) { out = out.replace(/<br>$/, "") + "<ul style=\"margin-top:0;margin-bottom:0\">"; inList = true; }
         out += "<li>" + html + "</li>";
       } else {
         if (inList) { out += "</ul>"; inList = false; }

@@ -278,8 +278,9 @@ async function setup(existingTree, item) {
   const html = P.textToHtml("Hello <you> & me,\n\nInvoice **42** open.\n- one\n- two\nBye");
   check("v2: html escaped", html.indexOf("&lt;you&gt; &amp; me") >= 0, html);
   check("v2: bold", html.indexOf("<b>42</b>") >= 0, html);
-  check("v2: bullets", html.indexOf("<ul><li>one</li><li>two</li></ul>") >= 0, html);
-  check("v2: no p, no style", !/<p|style=|font/i.test(html), html);
+  check("v2: bullets", html.indexOf("<ul style=\"margin-top:0;margin-bottom:0\"><li>one</li><li>two</li></ul>") >= 0, html);
+  check("v2: no extra line before list", html.indexOf("open.<ul") >= 0, html);
+  check("v2: no p, no font", !/<p|font|color/i.test(html), html);
 
   const future = new Date(Date.now() + 86400000).toISOString();
   const oleItem = makeItem(1);
