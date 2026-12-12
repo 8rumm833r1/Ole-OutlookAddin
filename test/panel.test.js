@@ -278,8 +278,9 @@ async function setup(existingTree, item) {
   const html = P.textToHtml("Hello <you> & me,\n\nInvoice **42** open.\n- one\n- two\nBye");
   check("v2: html escaped", html.indexOf("&lt;you&gt; &amp; me") >= 0, html);
   check("v2: bold", html.indexOf("<b>42</b>") >= 0, html);
-  check("v2: bullets", html.indexOf("<ul><li>one</li><li>two</li></ul>") >= 0, html);
-  check("v2: no p, no style", !/<p|style=|font/i.test(html), html);
+  check("v2: bullets", html.indexOf("<ul style=\"margin-top:0;margin-bottom:0\"><li>one</li><li>two</li></ul>") >= 0, html);
+  check("v2: no extra line before list", html.indexOf("open.<ul") >= 0, html);
+  check("v2: no p, no font", !/<p|font|color/i.test(html), html);
 
   const future = new Date(Date.now() + 86400000).toISOString();
   const oleItem = makeItem(1);
@@ -295,6 +296,7 @@ async function setup(existingTree, item) {
   t.$("sendBtn").click(); await tick(100);
   check("v2: draft subject and recipients", t.log.draft && t.log.draft.subject === "Invoice 2026-042 unpaid" && t.log.draft.ccRecipients[0].emailAddress.address === "anna.beispiel@example.com");
   check("v2: deferred send time", t.log.draft && t.log.draft.singleValueExtendedProperties[0].id === "SystemTime 0x3FEF" && t.log.draft.singleValueExtendedProperties[0].value === new Date(future).toISOString());
+  check("v2: Ole in BCC", t.log.draft && t.log.draft.bccRecipients.some((r) => r.emailAddress.address === "ole@notation.design"));
   check("v2: attachment copied", t.log.atts && t.log.atts.length === 1 && t.log.atts[0].name === "Invoice-2026-042.pdf");
   check("v2: draft opened", t.log.opened === "ews-draft1", t.log.opened);
   check("v2: ole mail archived", t.log.moved === "rest-olemail" && t.log.moveBody.destinationId === "archive", t.log.moved);
