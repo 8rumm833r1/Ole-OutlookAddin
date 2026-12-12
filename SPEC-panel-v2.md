@@ -132,15 +132,22 @@ Known risk: if Iwan closes the draft without sending, Ole's mail is already in A
 
 - Graph, delegated: add `Mail.ReadWrite` (create draft, read attachments, move mail). `Mail.Send` stays for function 1. `Files.ReadWrite.All` stays for function 2.
 - Entra admin center > App registrations > the Ole app > API permissions: add `Mail.ReadWrite`, grant admin consent.
+- Narrow the file access: replace `Files.ReadWrite.All` with `Sites.Selected`, and grant the Ole app write access to the Geschaeftsdaten site only (Graph: `POST /sites/{siteId}/permissions`, role `write`, done once by an admin). A stolen token then reaches one site, not all files.
 - Manifest: `ReadItem` is enough for the panel. Requirement set: Mailbox 1.3 stays; `displayMessageForm` and `convertToRestId` are in 1.1/1.3.
 
-## 5. What Ole (Claude) does
+## 5. Security
+
+- The add-in code is public by design (GitHub Pages). It holds no secrets. Never put a sharing link, token or client data in the repo.
+- `main` is protected: changes go live only through a pull request. Two-factor sign-in is on for GitHub.
+- Option for later: private repo, hosted on Azure Static Web Apps (free plan).
+
+## 6. What Ole (Claude) does
 
 - Every mail draft that Iwan must send goes to Iwan as a mail with the readable text and one OLE-MAIL block.
 - The body follows 4.3: plain text, only bold and `- ` bullets.
 - Ole sends to Iwan only. Never to an external address.
 
-## 6. Tests
+## 7. Tests
 
 Extend `test/panel.test.js` with:
 - menu → function → back arrow → menu;
