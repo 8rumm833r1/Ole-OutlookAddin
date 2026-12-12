@@ -61,6 +61,12 @@ function makeFetch(tree, log) {
       n.children.push(f);
       return json(201, { id: f.id, name: f.name, webUrl: "https://sp/" + f.name });
     }
+    if (u === "/me/messages" && method === "POST") { log.draft = JSON.parse(opts.body); return json(201, { id: "draft1", webLink: "https://outlook/draft1" }); }
+    if ((m = u.match(/^\/me\/messages\?\$select=id&\$filter=/))) return json(200, { value: /mid-src/.test(u) ? [{ id: "src1" }] : [] });
+    if ((m = u.match(/^\/me\/messages\?\$select=id&\$top=5&\$search=/))) return json(200, { value: [] });
+    if (u === "/me/messages/src1/attachments") return json(200, { value: [{ name: "Invoice-2026-042.pdf", contentType: "application/pdf", size: 1000, contentBytes: "UERG" }] });
+    if (u === "/me/messages/draft1/attachments" && method === "POST") { (log.atts = log.atts || []).push(JSON.parse(opts.body)); return json(201, { id: "att" }); }
+    if ((m = u.match(/^\/me\/messages\/(.+)\/move$/))) { log.moved = m[1]; log.moveBody = JSON.parse(opts.body); return json(201, { id: "moved" }); }
     if ((m = u.match(/^\/me\/messages\/(.+)\/forward$/))) { log.forward = JSON.parse(opts.body); return { ok: true, status: 202, json: async () => null }; }
     return json(500, { error: { message: "unexpected " + u } });
   };
@@ -112,6 +118,8 @@ async function setup(existingTree, item) {
         item: item || makeItem(1),
         diagnostics: { hostName: "OutlookWebApp" },
         convertToRestId: (id) => "rest-" + id,
+        convertToEwsId: (id) => "ews-" + id,
+        displayMessageForm(id) { log.opened = id; },
         addHandlerAsync(t, cb) { changedCb = cb; },
       },
     },
@@ -242,6 +250,55 @@ async function setup(existingTree, item) {
   own.from = { displayName: "Iwan", emailAddress: "iwan@notation.design" };
   t = await setup(lt, own);
   check("own domain: no preselection", t.$("guessHint").hidden);
+
+
+  // ---- v2: menu, default, send email drafted by Ole ----
+  t = await setup();
+  check("v2: starts on menu", !t.$("vMenu").hidden && t.$("vStore").hidden && t.$("backBtn").hidden);
+  t.w.document.querySelector('[data-open="store"]').click();
+  check("v2: open store", !t.$("vStore").hidden && t.$("vMenu").hidden && t.$("title").textContent === "Store files");
+  t.$("backBtn").click();
+  check("v2: back to menu", !t.$("vMenu").hidden);
+  t.changed(); await tick();
+  check("v2: next mail opens last used", !t.$("vStore").hidden, t.$("title").textContent);
+  t.w.document.querySelector('[data-star="forward"]').click();
+  check("v2: star marks row", t.w.document.querySelector('[data-fn="forward"]').classList.contains("def"));
+  t.changed(); await tick();
+  check("v2: star beats last used", !t.$("vForward").hidden, t.$("title").textContent);
+  check("v2: default line", /Forward to Ole \(starred\)/.test(t.$("defLine").textContent), t.$("defLine").textContent);
+  t.$("starBtn").click();
+  check("v2: star off in header", t.$("defLine").textContent.indexOf("starred") < 0);
+
+  const P = t.w.OleSend;
+  check("v2: no block", !!P.parseOleBlock("hello").error);
+  check("v2: broken json", /not valid JSON/.test(P.parseOleBlock("<<<OLE-MAIL {x OLE-MAIL>>>").error || ""));
+  check("v2: missing to", /no recipient/.test(P.parseOleBlock('<<<OLE-MAIL {"subject":"s","body":"b"} OLE-MAIL>>>').error || ""));
+  const two = '<<<OLE-MAIL {"to":["a@b.ch"],"subject":"first","body":"b"} OLE-MAIL>>> <<<OLE-MAIL {"to":["a@b.ch"],"subject":"second","body":"b"} OLE-MAIL>>>';
+  check("v2: last block wins", P.parseOleBlock(two).draft.subject === "second");
+  const html = P.textToHtml("Hello <you> & me,\n\nInvoice **42** open.\n- one\n- two\nBye");
+  check("v2: html escaped", html.indexOf("&lt;you&gt; &amp; me") >= 0, html);
+  check("v2: bold", html.indexOf("<b>42</b>") >= 0, html);
+  check("v2: bullets", html.indexOf("<ul><li>one</li><li>two</li></ul>") >= 0, html);
+  check("v2: no p, no style", !/<p|style=|font/i.test(html), html);
+
+  const future = new Date(Date.now() + 86400000).toISOString();
+  const oleItem = makeItem(1);
+  oleItem.itemId = "olemail";
+  oleItem.body = { getAsync(t2, cb) { cb({ status: "succeeded", value: "Draft for you.\r\n<<<OLE-MAIL\r\n" + JSON.stringify({
+    v: 1, to: ["hans.muster@example.com"], cc: ["anna.beispiel@example.com"], bcc: [], subject: "Invoice 2026-042 unpaid",
+    send_at: future, attachments: [{ name: "Invoice-2026-042.pdf", source_internet_message_id: "<mid-src@x>" }, { name: "Missing.pdf" }],
+    body: "Hello,\n\n**2026-042** is open.\n- point" }) + "\r\nOLE-MAIL>>>" }); } };
+  t = await setup(null, oleItem);
+  t.w.document.querySelector('[data-open="send"]').click(); await tick();
+  check("v2: draft found", /Ole draft found/.test(t.$("sendCheck").textContent), t.$("sendCheck").textContent);
+  check("v2: create on", !t.$("sendBtn").disabled);
+  t.$("sendBtn").click(); await tick(100);
+  check("v2: draft subject and recipients", t.log.draft && t.log.draft.subject === "Invoice 2026-042 unpaid" && t.log.draft.ccRecipients[0].emailAddress.address === "anna.beispiel@example.com");
+  check("v2: deferred send time", t.log.draft && t.log.draft.singleValueExtendedProperties[0].id === "SystemTime 0x3FEF" && t.log.draft.singleValueExtendedProperties[0].value === new Date(future).toISOString());
+  check("v2: attachment copied", t.log.atts && t.log.atts.length === 1 && t.log.atts[0].name === "Invoice-2026-042.pdf");
+  check("v2: draft opened", t.log.opened === "ews-draft1", t.log.opened);
+  check("v2: ole mail archived", t.log.moved === "rest-olemail" && t.log.moveBody.destinationId === "archive", t.log.moved);
+  check("v2: missing file named", /Not found: Missing\.pdf/.test(t.$("status").textContent), t.$("status").textContent);
 
   console.log(fail ? fail + " FAILED" : "ALL PASSED");
 })();

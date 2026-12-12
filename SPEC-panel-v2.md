@@ -1,6 +1,6 @@
 # Ole panel v2: menu, default function, "Send email drafted by Ole"
 
-Status: spec, 2026-12-12. Not built yet.
+Status: spec, 2026-12-12. Built on branch spec/panel-v2, not live yet.
 UI draft (clickable): https://claude.ai/artifact/JhHQVXgGfcV39MDRy2fGqf
 
 ## 1. What changes
@@ -104,7 +104,7 @@ For each entry in `attachments`:
 1. Find the source mail in Iwan's mailbox: `GET /me/messages?$filter=internetMessageId eq '<id>'`.
 2. If not found: search by file name (`$search="attachment:<name>"`), newest first.
 3. Take the attachment with the same name (`GET /me/messages/{id}/attachments`).
-4. Add it to the new draft (`POST /me/messages/{draftId}/attachments`, fileAttachment, base64). Files over 3 MB: upload session.
+4. Add it to the new draft (`POST /me/messages/{draftId}/attachments`, fileAttachment, base64). Files over 3 MB: not attached in v1 of the build; the panel names them so Iwan adds them by hand.
 
 If a file is not found: create the draft without it and show "Not found: Invoice-2026-042.pdf. Add it by hand." in the panel.
 

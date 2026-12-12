@@ -41,11 +41,49 @@
     .filed-title { font-weight: 600; }
     .filed a { color: #14532d; }
     button.primary.saved { background: #15803d; opacity: 1; }
+    .head { display: flex; align-items: center; gap: 8px; }
+    .head h1 { flex-grow: 1; }
+    .iconbtn { height: 44px; min-width: 44px; padding: 0 10px; border: none; border-radius: 6px; background: #f2f2f2; color: #1a1a1a; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; }
+    .iconbtn.on { background: #fdf0d5; }
+    .menu { padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+    .fn { display: flex; align-items: stretch; border: 1px solid #e6e6e6; border-radius: 8px; background: #fafafa; }
+    .fn.def { border-color: #d98e04; }
+    .fn .open { flex-grow: 1; min-height: 60px; padding: 10px 12px; border: none; background: none; font: inherit; text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 2px; color: #1a1a1a; }
+    .fn .name { font-size: 14px; font-weight: 600; }
+    .fn .star { width: 44px; border: none; border-left: 1px solid #e6e6e6; background: none; cursor: pointer; font-size: 18px; color: #8a8a8a; }
+    .fn.def .star { color: #b46a00; }
+    .defline { margin: 4px 12px 0; padding: 8px 10px; border-radius: 6px; background: #fff8e6; color: #6b3d00; font-size: 12px; }
+    .fields { border: 1px solid #e6e6e6; border-radius: 6px; font-size: 12px; }
+    .fields div { display: flex; gap: 10px; padding: 7px 10px; border-bottom: 1px solid #f2f2f2; overflow-wrap: anywhere; }
+    .fields div:last-child { border-bottom: none; }
+    .fields b { width: 56px; flex-shrink: 0; color: #5c5c5c; }
+    .fields .bad { color: #a11212; }
+    .bodyprev { padding: 10px 12px; border: 1px solid #e6e6e6; border-radius: 6px; background: #fafafa; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+    .bodyprev ul { margin: 0; padding-left: 18px; }
+    .ok { padding: 8px 10px; border-radius: 6px; background: #e6f4ea; color: #14532d; font-size: 12px; font-weight: 600; }
+    .warn { padding: 8px 10px; border-radius: 6px; background: #fdecec; color: #a11212; font-size: 12px; }
     [hidden] { display: none !important; }
   </style>
 </head>
 <body>
-  <div class="head"><h1>Ole</h1></div>
+  <div class="head">
+    <h1 id="title">Ole</h1>
+    <button type="button" class="iconbtn" id="starBtn" hidden>&#9734; Default</button>
+    <button type="button" class="iconbtn" id="backBtn" aria-label="Back to menu" hidden>
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+    </button>
+  </div>
+
+  <div id="vMenu" class="view">
+    <div class="menu">
+      <div class="fn" data-fn="forward"><button type="button" class="open" data-open="forward"><span class="name">1 Forward to Ole</span><span class="hint">Mail and files to Ole, with a note</span></button><button type="button" class="star" data-star="forward" aria-label="Set as default">&#9734;</button></div>
+      <div class="fn" data-fn="store"><button type="button" class="open" data-open="store"><span class="name">2 Store files</span><span class="hint">Attachments to the project folder</span></button><button type="button" class="star" data-star="store" aria-label="Set as default">&#9734;</button></div>
+      <div class="fn" data-fn="send"><button type="button" class="open" data-open="send"><span class="name">3 Send email drafted by Ole</span><span class="hint">Build the mail from Ole's draft</span></button><button type="button" class="star" data-star="send" aria-label="Set as default">&#9734;</button></div>
+    </div>
+    <div class="defline" id="defLine"></div>
+  </div>
+
+  <div id="vStore" class="view" hidden>
 
   <div class="mail">
     <div class="cap">THIS EMAIL</div>
@@ -56,7 +94,6 @@
   </div>
 
   <div class="sec">
-    <h2>File to project</h2>
     <div class="field">
       <div class="row">
         <label class="l" for="client">Client</label>
@@ -87,16 +124,30 @@
     <button type="button" class="primary" id="fileBtn" disabled>File</button>
   </div>
 
-  <hr />
+  </div>
 
+  <div id="vForward" class="view" hidden>
   <div class="sec">
-    <h2>Send to Ole</h2>
     <div class="field">
       <label class="l" for="note">Note (optional)</label>
       <input type="text" id="note" placeholder="expenses paid with cc" />
     </div>
     <button type="button" class="secondary" id="oleBtn">Send to Ole</button>
     <div class="hint">Uses AI. Not for NDA files.</div>
+  </div>
+  </div>
+
+  <div id="vSend" class="view" hidden>
+  <div class="sec">
+    <div id="sendCheck"></div>
+    <div class="fields" id="sendFields" hidden></div>
+    <div class="field" id="sendBodyBox" hidden>
+      <label class="l">Text (plain, bold and bullets only)</label>
+      <div class="bodyprev" id="sendBody"></div>
+    </div>
+    <button type="button" class="primary" id="sendBtn" disabled>Create email</button>
+    <div class="hint">Opens the new mail. You check it and click Send. Ole's mail then moves to Archive.</div>
+  </div>
   </div>
 
   <div class="status" id="status" role="status" aria-live="polite"></div>

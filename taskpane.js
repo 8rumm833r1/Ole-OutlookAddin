@@ -3,7 +3,11 @@
       Kundendaten / <Client> / <Project> / 1_Input / YYMMDD_Input <Sender>_<Label>.
       No AI. The files go from Outlook directly to SharePoint.
       It learns from each filing which client and project a sender belongs to.
-   2. "Send to Ole": forwards the open mail to the Ole address, with an optional note. */
+   2. "Send to Ole": forwards the open mail to the Ole address, with an optional note.
+   3. "Send email drafted by Ole": reads the OLE-MAIL block of a mail from Ole and
+      creates a draft in Iwan's mailbox. Iwan checks it and clicks Send himself.
+   The panel opens with a menu. A starred function, else the last used one, opens
+   directly for each selected mail. See SPEC-panel-v2.md. */
 (function () {
   "use strict";
 
@@ -11,6 +15,7 @@
   var GRAPH = "https://graph.microsoft.com/v1.0";
   var FILE_SCOPES = ["Files.ReadWrite.All"];
   var MAIL_SCOPES = ["Mail.Send"];
+  var MAILRW_SCOPES = ["Mail.ReadWrite"];
   var PROJECT_FOLDERS = cfg.projectFolders || ["1_Input", "2_WIP", "3_Output", "4_Admin"];
   var INPUT_FOLDER = cfg.inputFolder || "1_Input";
 
@@ -198,7 +203,7 @@
 
   /* ---------- UI ---------- */
 
-  function status(text, isError, link) {
+  function status(text, isError, link, linkText) {
     var el = $("status");
     el.className = "status" + (isError ? " err" : "");
     el.textContent = text;
@@ -207,7 +212,7 @@
       a.href = link;
       a.target = "_blank";
       a.rel = "noopener";
-      a.textContent = "Open folder";
+      a.textContent = linkText || "Open folder";
       el.appendChild(document.createTextNode(" "));
       el.appendChild(a);
     }
@@ -590,6 +595,285 @@
     $("oleBtn").disabled = false;
   }
 
+  /* ---------- menu and default function ---------- */
+
+  var FUNCTIONS = { forward: "Forward to Ole", store: "Store files", send: "Send email drafted by Ole" };
+  var VIEWS = { menu: "vMenu", forward: "vForward", store: "vStore", send: "vSend" };
+  var view = "menu";
+  var localSettings = {};
+
+  function setting(name) {
+    try {
+      var rs = Office.context.roamingSettings;
+      if (rs) { return rs.get(name) || ""; }
+    } catch (e) { /* no roaming settings here */ }
+    return localSettings[name] || "";
+  }
+
+  function saveSetting(name, value) {
+    try {
+      var rs = Office.context.roamingSettings;
+      if (rs) {
+        if (value) { rs.set(name, value); } else { rs.remove(name); }
+        rs.saveAsync(function () {});
+        return;
+      }
+    } catch (e) { /* no roaming settings here */ }
+    localSettings[name] = value;
+  }
+
+  // Starred function, else the last used one, else the menu.
+  function autoView() {
+    var def = setting("defaultFn");
+    if (FUNCTIONS[def]) { return def; }
+    var last = setting("lastFn");
+    return FUNCTIONS[last] ? last : "menu";
+  }
+
+  function renderMenu() {
+    var def = setting("defaultFn");
+    var last = setting("lastFn");
+    Array.prototype.forEach.call(document.querySelectorAll(".fn"), function (row) {
+      var on = row.getAttribute("data-fn") === def;
+      row.classList.toggle("def", on);
+      var star = row.querySelector(".star");
+      star.textContent = on ? "★" : "☆";
+      star.setAttribute("aria-label", on ? "Remove default" : "Set as default");
+    });
+    $("defLine").textContent = FUNCTIONS[def]
+      ? "Default: " + FUNCTIONS[def] + " (starred). Opens directly for each mail."
+      : FUNCTIONS[last]
+        ? "Default: last used (" + FUNCTIONS[last] + "). Star a function to fix it."
+        : "Default: last used. Star a function to fix it.";
+    var cur = $("starBtn");
+    var curOn = view !== "menu" && view === def;
+    cur.classList.toggle("on", curOn);
+    cur.textContent = (curOn ? "★" : "☆") + " Default";
+    cur.setAttribute("aria-label", curOn ? "Remove default" : "Set as default");
+  }
+
+  function show(name) {
+    view = VIEWS[name] ? name : "menu";
+    Object.keys(VIEWS).forEach(function (k) { $(VIEWS[k]).hidden = k !== view; });
+    $("title").textContent = view === "menu" ? "Ole" : FUNCTIONS[view];
+    $("backBtn").hidden = view === "menu";
+    $("starBtn").hidden = view === "menu";
+    if (view !== "menu") { saveSetting("lastFn", view); }
+    if (view === "send") { loadOleDraft(); }
+    renderMenu();
+  }
+
+  function toggleDefault(name) {
+    saveSetting("defaultFn", setting("defaultFn") === name ? "" : name);
+    renderMenu();
+  }
+
+  /* ---------- 3. send email drafted by Ole ---------- */
+
+  var draftData = null;
+  var ADDRESS = /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/;
+
+  // Finds the last OLE-MAIL block in the text and checks it.
+  function parseOleBlock(text) {
+    var t = String(text || "").replace(/ /g, " ").replace(/[“”]/g, '"');
+    var start = t.lastIndexOf("<<<OLE-MAIL");
+    if (start < 0) { return { error: "No Ole draft in this mail." }; }
+    var end = t.indexOf("OLE-MAIL>>>", start);
+    if (end < 0) { return { error: "The Ole draft has no end line (OLE-MAIL>>>)." }; }
+    var d;
+    try { d = JSON.parse(t.substring(start + "<<<OLE-MAIL".length, end)); } catch (e) {
+      return { error: "The Ole draft is not valid JSON." };
+    }
+    if (!d || typeof d !== "object") { return { error: "The Ole draft is empty." }; }
+    function list(v) { return Array.isArray(v) ? v.map(function (x) { return String(x).trim(); }).filter(Boolean) : []; }
+    d.to = list(d.to); d.cc = list(d.cc); d.bcc = list(d.bcc);
+    d.attachments = Array.isArray(d.attachments) ? d.attachments.filter(function (a) { return a && a.name; }) : [];
+    if (!d.to.length) { return { error: "The Ole draft has no recipient (to)." }; }
+    if (!d.subject) { return { error: "The Ole draft has no subject." }; }
+    if (typeof d.body !== "string" || !d.body.trim()) { return { error: "The Ole draft has no text (body)." }; }
+    d.bad = d.to.concat(d.cc, d.bcc).filter(function (a) { return !ADDRESS.test(a); });
+    if (d.send_at) {
+      var when = new Date(d.send_at);
+      if (isNaN(when.getTime())) { d.sendWarn = "Send time not readable. It is left out."; d.send_at = ""; }
+      else if (when.getTime() < Date.now()) { d.sendWarn = "Send time is in the past. It is left out."; d.send_at = ""; }
+    }
+    return { draft: d };
+  }
+
+  function escapeHtml(text) {
+    return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
+  // Plain text to minimal HTML: line breaks, **bold**, "- " bullets. Nothing else.
+  function textToHtml(text) {
+    var lines = String(text).replace(/\r\n/g, "\n").split("\n");
+    var out = "";
+    var inList = false;
+    lines.forEach(function (line) {
+      var bullet = /^\s*- /.test(line);
+      var html = escapeHtml(bullet ? line.replace(/^\s*- /, "") : line).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+      if (bullet) {
+        if (!inList) { out += "<ul>"; inList = true; }
+        out += "<li>" + html + "</li>";
+      } else {
+        if (inList) { out += "</ul>"; inList = false; }
+        out += html + "<br>";
+      }
+    });
+    if (inList) { out += "</ul>"; }
+    return "<div>" + out.replace(/(<br>)+$/, "") + "</div>";
+  }
+
+  function localTime(iso) {
+    var d = new Date(iso);
+    function two(n) { return (n < 10 ? "0" : "") + n; }
+    return two(d.getDate()) + "." + two(d.getMonth() + 1) + "." + d.getFullYear() + ", " + two(d.getHours()) + ":" + two(d.getMinutes());
+  }
+
+  function fieldRow(box, label, value, bad) {
+    var row = document.createElement("div");
+    var b = document.createElement("b");
+    b.textContent = label;
+    var v = document.createElement("span");
+    v.textContent = value || "–";
+    if (bad) { v.className = "bad"; }
+    row.appendChild(b);
+    row.appendChild(v);
+    box.appendChild(row);
+  }
+
+  function checkBox(cls, text) {
+    var box = $("sendCheck");
+    box.className = cls;
+    box.textContent = text;
+  }
+
+  async function loadOleDraft() {
+    draftData = null;
+    $("sendBtn").disabled = true;
+    $("sendBtn").textContent = "Create email";
+    $("sendFields").hidden = true;
+    $("sendBodyBox").hidden = true;
+    checkBox("hint", "Reading the mail…");
+    var r = parseOleBlock(await bodyText());
+    if (r.error) { checkBox("warn", r.error); return; }
+    var d = r.draft;
+    var box = $("sendFields");
+    box.textContent = "";
+    function addrs(list) { return list.join(", "); }
+    function hasBad(list) { return list.some(function (a) { return d.bad.indexOf(a) >= 0; }); }
+    fieldRow(box, "To", addrs(d.to), hasBad(d.to));
+    fieldRow(box, "CC", addrs(d.cc), hasBad(d.cc));
+    fieldRow(box, "BCC", addrs(d.bcc), hasBad(d.bcc));
+    fieldRow(box, "Subject", d.subject);
+    fieldRow(box, "Send at", d.send_at ? localTime(d.send_at) : "when you click Send");
+    fieldRow(box, "Attach", d.attachments.map(function (a) { return a.name; }).join(", "));
+    box.hidden = false;
+    $("sendBody").innerHTML = textToHtml(d.body); // escaped in textToHtml
+    $("sendBodyBox").hidden = false;
+    if (d.bad.length) { checkBox("warn", "Address not valid: " + d.bad.join(", ")); return; }
+    checkBox(d.sendWarn ? "warn" : "ok", d.sendWarn || "✓ Ole draft found in this mail");
+    draftData = d;
+    $("sendBtn").disabled = false;
+  }
+
+  function recipients(list) {
+    return list.map(function (a) { return { emailAddress: { address: a } }; });
+  }
+
+  var MAX_ATTACHMENT = 3 * 1024 * 1024;
+
+  async function findAttachment(a) {
+    var sources = [];
+    if (a.source_internet_message_id) {
+      var filter = "internetMessageId eq '" + String(a.source_internet_message_id).replace(/'/g, "''") + "'";
+      var byId = await graph(MAILRW_SCOPES, "/me/messages?$select=id&$filter=" + encodeURIComponent(filter));
+      sources = sources.concat(byId.value || []);
+    }
+    if (!sources.length) {
+      var byName = await graph(MAILRW_SCOPES, "/me/messages?$select=id&$top=5&$search=" + encodeURIComponent('"attachment:' + a.name.replace(/"/g, "") + '"'));
+      sources = sources.concat(byName.value || []);
+    }
+    for (var i = 0; i < sources.length; i++) {
+      var list = await graph(MAILRW_SCOPES, "/me/messages/" + encodeURIComponent(sources[i].id) + "/attachments");
+      var hit = (list.value || []).filter(function (x) { return x.name === a.name && x.contentBytes; })[0];
+      if (hit) { return hit; }
+    }
+    return null;
+  }
+
+  async function createEmail() {
+    var d = draftData;
+    if (!d) { return; }
+    $("sendBtn").disabled = true;
+    $("sendBtn").textContent = "Creating…";
+    try {
+      status("Creating the email…");
+      var message = {
+        subject: d.subject,
+        body: { contentType: "HTML", content: textToHtml(d.body) },
+        toRecipients: recipients(d.to),
+        ccRecipients: recipients(d.cc),
+        bccRecipients: recipients(d.bcc)
+      };
+      if (d.send_at) {
+        message.singleValueExtendedProperties = [{ id: "SystemTime 0x3FEF", value: new Date(d.send_at).toISOString() }];
+      }
+      var draft = await graph(MAILRW_SCOPES, "/me/messages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(message)
+      });
+      var missing = [];
+      for (var i = 0; i < d.attachments.length; i++) {
+        var a = d.attachments[i];
+        status("Attaching " + a.name + "…");
+        try {
+          var found = await findAttachment(a);
+          if (!found) { missing.push(a.name); continue; }
+          if (found.size > MAX_ATTACHMENT) { missing.push(a.name + " (over 3 MB)"); continue; }
+          await graph(MAILRW_SCOPES, "/me/messages/" + encodeURIComponent(draft.id) + "/attachments", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              "@odata.type": "#microsoft.graph.fileAttachment",
+              name: found.name,
+              contentType: found.contentType || "application/octet-stream",
+              contentBytes: found.contentBytes
+            })
+          });
+        } catch (e) {
+          missing.push(a.name);
+        }
+      }
+      var opened = false;
+      try {
+        var mailbox = Office.context.mailbox;
+        mailbox.displayMessageForm(mailbox.convertToEwsId(draft.id, Office.MailboxEnums.RestVersion.v2_0));
+        opened = true;
+      } catch (e) { /* this Outlook cannot open it: the link below works */ }
+      var archived = true;
+      try {
+        await graph(MAILRW_SCOPES, "/me/messages/" + encodeURIComponent(graphMessageId()) + "/move", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ destinationId: "archive" })
+        });
+      } catch (e) { archived = false; }
+      var text = "Email created in Drafts" + (opened ? " and opened." : ".") +
+        (missing.length ? " Not found: " + missing.join(", ") + ". Add it by hand." : "") +
+        (archived ? " Ole's mail is in Archive." : " Ole's mail was NOT archived.");
+      status(text, missing.length > 0 || !archived, opened ? null : draft.webLink, "Open email");
+      $("sendBtn").textContent = "Created ✓";
+    } catch (e) {
+      status("Email not created: " + (e && e.message ? e.message : e), true);
+      $("sendBtn").textContent = "Create email";
+      $("sendBtn").disabled = false;
+    }
+  }
+
+  window.OleSend = { parseOleBlock: parseOleBlock, textToHtml: textToHtml };
+
   /* ---------- start ---------- */
 
   // The panel can be pinned. Then it stays open and follows the selected mail.
@@ -612,6 +896,7 @@
     if (root) {
       preselect().catch(function (e) { status("Projects not loaded: " + e.message, true); });
     }
+    show(autoView());
   }
 
   Office.onReady(function () {
@@ -632,6 +917,16 @@
     ["label", "clientNew", "projectNew"].forEach(function (id) { $(id).addEventListener("input", refresh); });
     $("fileBtn").addEventListener("click", fileToProject);
     $("oleBtn").addEventListener("click", sendToOle);
+    $("sendBtn").addEventListener("click", createEmail);
+    $("backBtn").addEventListener("click", function () { show("menu"); });
+    $("starBtn").addEventListener("click", function () { toggleDefault(view); });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-open]"), function (b) {
+      b.addEventListener("click", function () { show(b.getAttribute("data-open")); });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-star]"), function (b) {
+      b.addEventListener("click", function () { toggleDefault(b.getAttribute("data-star")); });
+    });
+    show(autoView());
     refresh();
     if (!Office.context.requirements.isSetSupported("NestedAppAuth", "1.1")) {
       status("This Outlook version is too old.", true);
