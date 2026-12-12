@@ -1,6 +1,6 @@
 # Ole panel v2: menu, default function, "Send email drafted by Ole"
 
-Status: spec, 2026-12-12. Built on branch spec/panel-v2, not live yet.
+Status: live since 2026-12-12 (PR #1, #2). Open work: see ROADMAP.md.
 UI draft (clickable): https://claude.ai/artifact/JhHQVXgGfcV39MDRy2fGqf
 
 ## 1. What changes
