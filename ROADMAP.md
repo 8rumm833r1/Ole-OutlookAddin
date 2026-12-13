@@ -24,6 +24,8 @@ Add Iwan's new function ideas here. Each idea: one line, date, the problem it so
 
 ## Done
 
+- 261213 Function 3 attaches files from the Ole outbox folder (`sharepoint_path`), only for mails from Ole. Skill `/DraftMail` makes every chat use this format. Setup: Iwan creates `Ole_Outbox` in the Geschaeftsdaten main library and shares it with Ole (edit).
+- 261212 Ole icon v2, manifest 1.2.2.0 (PR #3, #5).
 - 261212 Roadmap and CLAUDE.md added; spec status set to live.
 - 261212 Ole always in BCC on mails from function 3.
 - 261212 Script cache fix (`?v=2`), bullets without extra space (PR #2).
