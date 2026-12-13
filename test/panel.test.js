@@ -119,7 +119,7 @@ async function setup(existingTree, item) {
     context: {
       requirements: { isSetSupported: () => true },
       mailbox: {
-        item: item || makeItem(1),
+        item: item === "none" ? null : (item || makeItem(1)),
         diagnostics: { hostName: "OutlookWebApp" },
         convertToRestId: (id) => "rest-" + id,
         convertToEwsId: (id) => "ews-" + id,
@@ -321,6 +321,24 @@ async function setup(existingTree, item) {
   t.w.document.querySelector('[data-open="send"]').click(); await tick();
   t.$("sendBtn").click(); await tick(100);
   check("outbox: refused for a mail not from Ole", !t.log.atts && /RE-00067\.pdf/.test(t.$("status").textContent), t.$("status").textContent);
+
+  // Pinned panel that loads with no mail selected: buttons must still work.
+  t = await setup(null, "none");
+  check("no mail: menu shown, no crash", !t.$("vMenu").hidden && /Select an email/.test(t.$("status").textContent), t.$("status").textContent);
+  t.w.document.querySelector('[data-open="store"]').click(); await tick();
+  check("no mail: menu button works", !t.$("vStore").hidden && t.$("vMenu").hidden);
+  t.$("backBtn").click(); await tick();
+  t.w.Office.context.mailbox.item = makeItem(2);
+  t.changed(); await tick(60);
+  check("no mail: panel follows the next mail", t.$("from").textContent === "Anna Muster", t.$("from").textContent);
+
+  // A mail that Outlook cannot read fully: buttons must still work, error is shown.
+  const broken = makeItem(1);
+  Object.defineProperty(broken, "attachments", { get() { throw new Error("boom"); } });
+  t = await setup(null, broken);
+  check("broken mail: error shown", /Mail not read: boom/.test(t.$("status").textContent), t.$("status").textContent);
+  t.w.document.querySelector('[data-open="forward"]').click(); await tick();
+  check("broken mail: menu button works", !t.$("vForward").hidden);
 
   console.log(fail ? fail + " FAILED" : "ALL PASSED");
 })();

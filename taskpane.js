@@ -191,7 +191,9 @@
 
   function bodyText() {
     return new Promise(function (resolve) {
-      Office.context.mailbox.item.body.getAsync(Office.CoercionType.Text, function (result) {
+      var item = Office.context.mailbox.item;
+      if (!item || !item.body) { resolve(""); return; }
+      item.body.getAsync(Office.CoercionType.Text, function (result) {
         resolve(result.status === Office.AsyncResultStatus.Succeeded ? result.value : "");
       });
     });
@@ -474,13 +476,16 @@
       status("Filing is not configured. Put the place of the Kundendaten folder into config.js.", true);
       return;
     }
-    status("Loading clients…");
+    // Keep a notice that is already shown (for example "Select an email." or an error).
+    var el = $("status");
+    var before = { text: el.textContent, err: /err/.test(el.className) };
+    if (!before.text) { status("Loading clients…"); }
     await getRoot();
     var folders = await listFolders(root.id);
     folders.sort(function (a, b) { return a.name.localeCompare(b.name); });
     fill($("client"), folders);
     await preselect();
-    status("");
+    if (!before.text) { status(""); }
   }
 
   function toggleClient() {
@@ -930,13 +935,16 @@
   // The panel can be pinned. Then it stays open and follows the selected mail.
   function onItemChanged() {
     if (!Office.context.mailbox.item) {
+      mail = emptyMail();
       status("Select an email.");
       $("fileBtn").disabled = true;
       return;
     }
     state = "idle";
-    readMail();
-    renderMail();
+    try {
+      readMail();
+      renderMail();
+    } catch (e) { mail = emptyMail(); fail("Mail not read", e); return; }
     showFiled();
     if (newClient) { toggleClient(); }
     if (newProject) { toggleProject(); }
@@ -950,12 +958,9 @@
     show(autoView());
   }
 
-  Office.onReady(function () {
-    readMail();
-    renderMail();
-    try {
-      Office.context.mailbox.addHandlerAsync(Office.EventType.ItemChanged, onItemChanged);
-    } catch (e) { /* pinning is not supported here */ }
+  // The buttons must work even if the mail cannot be read (pinned panel that
+  // loads with no mail selected, or an Outlook error). So: buttons first, mail second.
+  function bindButtons() {
     $("projectHint").textContent = "Creates " + PROJECT_FOLDERS.join(", ") + ".";
     $("clientToggle").addEventListener("click", toggleClient);
     $("projectToggle").addEventListener("click", toggleProject);
@@ -977,8 +982,35 @@
     Array.prototype.forEach.call(document.querySelectorAll("[data-star]"), function (b) {
       b.addEventListener("click", function () { toggleDefault(b.getAttribute("data-star")); });
     });
-    show(autoView());
-    refresh();
+  }
+
+  function emptyMail() {
+    return { messageId: "", subject: "", fromName: "", fromAddress: "", to: [], created: new Date(), date: yymmdd(new Date()), attachments: [] };
+  }
+
+  function fail(where, e) {
+    status(where + ": " + (e && e.message ? e.message : e), true);
+  }
+
+  Office.onReady(function () {
+    window.addEventListener("error", function (ev) { fail("Panel error", ev.error || ev.message); });
+    window.addEventListener("unhandledrejection", function (ev) { fail("Panel error", ev.reason); });
+    mail = emptyMail();
+    try { bindButtons(); } catch (e) { fail("Buttons not ready", e); }
+    try {
+      Office.context.mailbox.addHandlerAsync(Office.EventType.ItemChanged, onItemChanged);
+    } catch (e) { /* pinning is not supported here */ }
+    var hasMail = false;
+    try {
+      if (Office.context.mailbox.item) {
+        readMail();
+        renderMail();
+        hasMail = true;
+      }
+    } catch (e) { mail = emptyMail(); fail("Mail not read", e); }
+    try { show(hasMail ? autoView() : "menu"); } catch (e) { fail("Menu not shown", e); }
+    try { refresh(); } catch (e) { fail("Panel not ready", e); }
+    if (!hasMail && !$("status").textContent) { status("Select an email."); }
     if (!Office.context.requirements.isSetSupported("NestedAppAuth", "1.1")) {
       status("This Outlook version is too old.", true);
       return;
