@@ -22,6 +22,8 @@ Order: Now, Next, Later, Ideas, Done. Newest done on top.
 
 Add Iwan's new function ideas here. Each idea: one line, date, the problem it solves.
 
+- 261213 **Function 4 "Log contact" (CRM).** Problem: no follow-up on proposals, no list of contacts. One click on a mail writes the person to one Excel list in SharePoint (name, company, address, last contact, subject) and sets a follow-up date. The panel shows the last contact and the open follow-up for the selected mail. No AI. Open: the list (file, place, columns) is defined in the Claude project "Notation Marketing and Strategy". Build only after the list exists.
+
 ## Done
 
 - 261213 Panel start-up made robust: buttons work even if no mail is selected or the mail cannot be read; errors show in the status line. Script version v=4.
