@@ -11,5 +11,7 @@ window.OLE_CONFIG = {
   kundendatenPath: "Kundendaten",
   // Folders of a new project, and the folder that gets the mail attachments.
   projectFolders: ["1_Input", "2_WIP", "3_Output", "4_Admin"],
-  inputFolder: "1_Input"
+  inputFolder: "1_Input",
+  // Function 3: Ole puts files to attach here (path in the site's main library).
+  oleOutboxPath: "Ole_Outbox"
 };

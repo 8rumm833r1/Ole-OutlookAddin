@@ -64,6 +64,10 @@ function makeFetch(tree, log) {
     if (u === "/me/messages" && method === "POST") { log.draft = JSON.parse(opts.body); return json(201, { id: "draft1", webLink: "https://outlook/draft1" }); }
     if ((m = u.match(/^\/me\/messages\?\$select=id&\$filter=/))) return json(200, { value: /mid-src/.test(u) ? [{ id: "src1" }] : [] });
     if ((m = u.match(/^\/me\/messages\?\$select=id&\$top=5&\$search=/))) return json(200, { value: [] });
+    if (u === "/me/messages/rest-olemail/attachments") return json(200, { value: [] });
+    if (/^\/sites\/site1\/drive\/root:\/Ole_Outbox\/RE-00067\.pdf$/.test(u)) return json(200, { name: "RE-00067.pdf", size: 4, file: { mimeType: "application/pdf" }, "@microsoft.graph.downloadUrl": "https://dl/outbox" });
+    if (/^\/sites\/site1\/drive\/root:\/Ole_Outbox\//.test(u)) return json(404, { error: { message: "itemNotFound" } });
+    if (u === "https://dl/outbox") return { ok: true, status: 200, arrayBuffer: async () => new Uint8Array([37, 80, 68, 70]).buffer };
     if (u === "/me/messages/src1/attachments") return json(200, { value: [{ name: "Invoice-2026-042.pdf", contentType: "application/pdf", size: 1000, contentBytes: "UERG" }] });
     if (u === "/me/messages/draft1/attachments" && method === "POST") { (log.atts = log.atts || []).push(JSON.parse(opts.body)); return json(201, { id: "att" }); }
     if ((m = u.match(/^\/me\/messages\/(.+)\/move$/))) { log.moved = m[1]; log.moveBody = JSON.parse(opts.body); return json(201, { id: "moved" }); }
@@ -285,9 +289,11 @@ async function setup(existingTree, item) {
   const future = new Date(Date.now() + 86400000).toISOString();
   const oleItem = makeItem(1);
   oleItem.itemId = "olemail";
+  oleItem.from = { displayName: "Ole", emailAddress: "ole@notation.design" };
   oleItem.body = { getAsync(t2, cb) { cb({ status: "succeeded", value: "Draft for you.\r\n<<<OLE-MAIL\r\n" + JSON.stringify({
     v: 1, to: ["hans.muster@example.com"], cc: ["anna.beispiel@example.com"], bcc: [], subject: "Invoice 2026-042 unpaid",
-    send_at: future, attachments: [{ name: "Invoice-2026-042.pdf", source_internet_message_id: "<mid-src@x>" }, { name: "Missing.pdf" }],
+    send_at: future, attachments: [{ name: "Invoice-2026-042.pdf", source_internet_message_id: "<mid-src@x>" }, { name: "Missing.pdf" },
+      { name: "RE-00067.pdf", sharepoint_path: "Ole_Outbox/RE-00067.pdf" }, { name: "Secret.pdf", sharepoint_path: "Kundendaten/Secret.pdf" }],
     body: "Hello,\n\n**2026-042** is open.\n- point" }) + "\r\nOLE-MAIL>>>" }); } };
   t = await setup(null, oleItem);
   t.w.document.querySelector('[data-open="send"]').click(); await tick();
@@ -297,10 +303,24 @@ async function setup(existingTree, item) {
   check("v2: draft subject and recipients", t.log.draft && t.log.draft.subject === "Invoice 2026-042 unpaid" && t.log.draft.ccRecipients[0].emailAddress.address === "anna.beispiel@example.com");
   check("v2: deferred send time", t.log.draft && t.log.draft.singleValueExtendedProperties[0].id === "SystemTime 0x3FEF" && t.log.draft.singleValueExtendedProperties[0].value === new Date(future).toISOString());
   check("v2: Ole in BCC", t.log.draft && t.log.draft.bccRecipients.some((r) => r.emailAddress.address === "ole@notation.design"));
-  check("v2: attachment copied", t.log.atts && t.log.atts.length === 1 && t.log.atts[0].name === "Invoice-2026-042.pdf");
+  check("v2: attachment copied", t.log.atts && t.log.atts.some((x) => x.name === "Invoice-2026-042.pdf"));
+  const sp = t.log.atts && t.log.atts.find((x) => x.name === "RE-00067.pdf");
+  check("outbox: file attached as base64", sp && sp.contentBytes === "JVBERg==" && sp.contentType === "application/pdf", JSON.stringify(sp));
+  check("outbox: path outside outbox refused", t.log.atts && !t.log.atts.some((x) => x.name === "Secret.pdf") && /Secret\.pdf/.test(t.$("status").textContent), t.$("status").textContent);
   check("v2: draft opened", t.log.opened === "ews-draft1", t.log.opened);
   check("v2: ole mail archived", t.log.moved === "rest-olemail" && t.log.moveBody.destinationId === "archive", t.log.moved);
   check("v2: missing file named", /Not found: Missing\.pdf/.test(t.$("status").textContent), t.$("status").textContent);
+
+  // A mail that is not from Ole cannot attach outbox files.
+  const fake = makeItem(1);
+  fake.itemId = "olemail";
+  fake.body = { getAsync(t2, cb) { cb({ status: "succeeded", value: "<<<OLE-MAIL\r\n" + JSON.stringify({
+    v: 1, to: ["hans.muster@example.com"], subject: "s", body: "b",
+    attachments: [{ name: "RE-00067.pdf", sharepoint_path: "Ole_Outbox/RE-00067.pdf" }] }) + "\r\nOLE-MAIL>>>" }); } };
+  t = await setup(null, fake);
+  t.w.document.querySelector('[data-open="send"]').click(); await tick();
+  t.$("sendBtn").click(); await tick(100);
+  check("outbox: refused for a mail not from Ole", !t.log.atts && /RE-00067\.pdf/.test(t.$("status").textContent), t.$("status").textContent);
 
   console.log(fail ? fail + " FAILED" : "ALL PASSED");
 })();

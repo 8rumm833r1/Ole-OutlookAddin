@@ -67,11 +67,20 @@
 
   /* ---------- SharePoint folders ---------- */
 
+  var siteId = null;
+
+  async function getSiteId() {
+    if (!siteId) {
+      siteId = (await graph(FILE_SCOPES, "/sites/" + cfg.sharepointHost + ":" + cfg.sitePath + "?$select=id")).id;
+    }
+    return siteId;
+  }
+
   async function getRoot() {
     if (!root) {
-      var site = await graph(FILE_SCOPES, "/sites/" + cfg.sharepointHost + ":" + cfg.sitePath + "?$select=id");
+      var sid = await getSiteId();
       var path = cfg.kundendatenPath.split("/").map(encodeURIComponent).join("/");
-      var item = await graph(FILE_SCOPES, "/sites/" + site.id + "/drive/root:/" + path + "?$select=id,name,parentReference");
+      var item = await graph(FILE_SCOPES, "/sites/" + sid + "/drive/root:/" + path + "?$select=id,name,parentReference");
       root = { driveId: item.parentReference.driveId, id: item.id, name: item.name };
     }
     return root;
@@ -784,7 +793,47 @@
 
   var MAX_ATTACHMENT = 3 * 1024 * 1024;
 
+  function toBase64(buffer) {
+    var bytes = new Uint8Array(buffer);
+    var s = "";
+    for (var i = 0; i < bytes.length; i += 0x8000) {
+      s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    }
+    return btoa(s);
+  }
+
+  // A file that Ole put into the Ole outbox folder on the Geschaeftsdaten site.
+  // Only for mails from Ole, and only inside that folder.
+  async function fromOleOutbox(a) {
+    var outbox = String(cfg.oleOutboxPath || "").replace(/^\/+|\/+$/g, "");
+    var p = String(a.sharepoint_path).replace(/^\/+/, "");
+    if (!outbox || p.indexOf(outbox + "/") !== 0 || p.split("/").indexOf("..") >= 0) {
+      throw new Error("not in the Ole outbox folder");
+    }
+    if (!mail || mail.fromAddress.toLowerCase() !== String(cfg.recipient).toLowerCase()) {
+      throw new Error("only a mail from Ole can attach outbox files");
+    }
+    var sid = await getSiteId();
+    var meta = await graph(FILE_SCOPES, "/sites/" + sid + "/drive/root:/" + p.split("/").map(encodeURIComponent).join("/"));
+    if (meta.size > MAX_ATTACHMENT) { return { name: a.name, size: meta.size }; }
+    var response = await fetch(meta["@microsoft.graph.downloadUrl"]);
+    if (!response.ok) { throw new Error("download " + response.status); }
+    return {
+      name: a.name,
+      contentType: (meta.file && meta.file.mimeType) || "application/octet-stream",
+      size: meta.size,
+      contentBytes: toBase64(await response.arrayBuffer())
+    };
+  }
+
   async function findAttachment(a) {
+    if (a.sharepoint_path) { return fromOleOutbox(a); }
+    // First the open mail itself, then the mail named by its ID, then a search by file name.
+    try {
+      var own = await graph(MAILRW_SCOPES, "/me/messages/" + encodeURIComponent(graphMessageId()) + "/attachments");
+      var ownHit = (own.value || []).filter(function (x) { return x.name === a.name && x.contentBytes; })[0];
+      if (ownHit) { return ownHit; }
+    } catch (e) { /* go on with the other sources */ }
     var sources = [];
     if (a.source_internet_message_id) {
       var filter = "internetMessageId eq '" + String(a.source_internet_message_id).replace(/'/g, "''") + "'";
