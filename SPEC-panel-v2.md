@@ -1,6 +1,6 @@
 # Ole panel v2: menu, default function, "Send email drafted by Ole"
 
-Status: spec, 2026-12-12. Built on branch spec/panel-v2, not live yet.
+Status: live since 2026-12-12 (PR #1, #2). Open work: see ROADMAP.md.
 UI draft (clickable): https://claude.ai/artifact/JhHQVXgGfcV39MDRy2fGqf
 
 ## 1. What changes
@@ -105,6 +105,14 @@ For each entry in `attachments`:
 2. If not found: search by file name (`$search="attachment:<name>"`), newest first.
 3. Take the attachment with the same name (`GET /me/messages/{id}/attachments`).
 4. Add it to the new draft (`POST /me/messages/{draftId}/attachments`, fileAttachment, base64). Files over 3 MB: not attached in v1 of the build; the panel names them so Iwan adds them by hand.
+
+Files that Ole makes (for example an invoice PDF from Infinity) cannot be attached to Ole's mail by Ole's connector. So Ole uploads them to the folder `Ole_Outbox` (config `oleOutboxPath`) in the main library of the Geschaeftsdaten site, and names them in the block:
+
+```
+"attachments": [{ "name": "Invoice-2026-042.pdf", "sharepoint_path": "Ole_Outbox/Invoice-2026-042.pdf" }]
+```
+
+The add-in takes such a file only if the selected mail is from Ole (`config.recipient`) and the path is inside `Ole_Outbox`. Before the search above, the add-in also checks the attachments of the selected mail itself.
 
 If a file is not found: create the draft without it and show "Not found: Invoice-2026-042.pdf. Add it by hand." in the panel.
 
